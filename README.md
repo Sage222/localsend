@@ -61,6 +61,12 @@ Supported by TestMu AI
 
 ## Download
 
+### Save Sync build (this fork, Android only)
+
+Download the Android APK with Save Sync directly from this repo: [LocalSend.apk](./LocalSend.apk) (also in [releases/LocalSend.apk](./releases/LocalSend.apk)).
+
+No GitHub Actions workflow is used. After compiling with `compile_applet` (`flutter build apk --debug`), run `python3 support/scripts/copy_apk.py` to copy `app/build/outputs/apk/debug/app-debug.apk` to `./LocalSend.apk` and `releases/LocalSend.apk`.
+
 [![Packaging status](https://repology.org/badge/tiny-repos/localsend.svg)](https://repology.org/project/localsend/versions)
 
 It is recommended to download the app either from an app store or from a package manager because the app does not have an auto-update.
