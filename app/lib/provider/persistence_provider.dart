@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:localsend_app/gen/strings.g.dart';
 import 'package:localsend_app/model/persistence/color_mode.dart';
 import 'package:localsend_app/model/persistence/favorite_device.dart';
+import 'package:localsend_app/model/save_sync_preset.dart';
 import 'package:localsend_app/model/persistence/quick_save_mode.dart';
 import 'package:localsend_app/model/persistence/receive_history_entry.dart';
 import 'package:localsend_app/model/send_mode.dart';
@@ -83,6 +84,8 @@ const _saveToGallery = 'ls_save_to_gallery';
 const _saveToHistory = 'ls_save_to_history';
 const _quickSave = 'ls_quick_save'; // a QuickSaveMode; was a bool until storage version 2 ('ls_quick_save_from_favorites' is merged into this key)
 const _receivePin = 'ls_receive_pin';
+const _saveSyncAllowFolderPush = 'ls_save_sync_allow_folder_push';
+const _saveSyncPresets = 'ls_save_sync_presets';
 const _autoFinish = 'ls_auto_finish';
 const _minimizeToTray = 'ls_minimize_to_tray';
 const _https = 'ls_https';
@@ -406,6 +409,29 @@ class PersistenceService {
 
   bool getVerifyChecksums() {
     return _prefs.getBool(_verifyChecksums) ?? true;
+  }
+
+  /// Whether this device accepts Save Sync folder pushes (writing files to
+  /// the same absolute path, overwriting existing files). Default: off.
+  bool getSaveSyncAllowFolderPush() {
+    return _prefs.getBool(_saveSyncAllowFolderPush) ?? false;
+  }
+
+  Future<void> setSaveSyncAllowFolderPush(bool allow) async {
+    await _prefs.setBool(_saveSyncAllowFolderPush, allow);
+  }
+
+  /// Saved Save Sync presets (folders + target device), as one JSON string.
+  List<SaveSyncPreset> getSaveSyncPresets() {
+    final raw = _prefs.getString(_saveSyncPresets);
+    if (raw == null || raw.isEmpty) {
+      return const [];
+    }
+    return SaveSyncPreset.listFromJsonString(raw);
+  }
+
+  Future<void> setSaveSyncPresets(List<SaveSyncPreset> presets) async {
+    await _prefs.setString(_saveSyncPresets, SaveSyncPreset.listToJsonString(presets));
   }
 
   Future<void> setVerifyChecksums(bool verifyChecksums) async {
