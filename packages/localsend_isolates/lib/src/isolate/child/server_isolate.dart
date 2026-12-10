@@ -79,6 +79,11 @@ class HttpServerReceiveConfig {
   /// for destinations that cannot be written directly.
   final int? androidSdkInt;
 
+  /// Save Sync folder push: write each file to its exact path, overwriting
+  /// an existing file, instead of saving it next to it under a numbered
+  /// name. Only ever set for a detected folder push (see the receiver).
+  final bool overwriteExisting;
+
   HttpServerReceiveConfig({
     required this.sessionId,
     required this.fileNameMap,
@@ -86,6 +91,7 @@ class HttpServerReceiveConfig {
     required this.cacheDirectory,
     required this.saveToGallery,
     required this.androidSdkInt,
+    this.overwriteExisting = false,
   });
 }
 
@@ -666,6 +672,7 @@ Future<void> _handleFileUpload({
             saveToGallery: shouldSaveToGallery,
             createdDirectories: session.createdDirectories,
             androidSdkInt: config.androidSdkInt,
+            overwriteExisting: config.overwriteExisting,
           );
     session.targets[fileId] = target;
   } catch (e, st) {
