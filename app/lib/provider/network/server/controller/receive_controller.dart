@@ -25,6 +25,7 @@ import 'package:localsend_app/provider/settings_provider.dart';
 import 'package:localsend_app/util/native/directories.dart';
 import 'package:localsend_app/util/native/platform_check.dart';
 import 'package:localsend_app/util/native/tray_helper.dart';
+import 'package:localsend_app/util/save_sync_path.dart';
 import 'package:localsend_app/widget/dialogs/open_file_dialog.dart';
 import 'package:localsend_isolates/isolate.dart';
 import 'package:localsend_isolates/model/device.dart';
@@ -76,12 +77,32 @@ class ReceiveController {
     }
 
     final settings = server.ref.read(settingsProvider);
-    final destinationDir = settings.destination ?? await getDefaultDestinationDirectory();
-    final cacheDir = await getCacheDirectory();
-    final sessionId = event.sessionId;
     final files = {
       for (final entry in event.files.entries) entry.key: entry.value.toDart(),
     };
+
+    // Save Sync folder push (Android): every file name carries the marker
+    // prefix (see `util/save_sync_path.dart`). The rest of the name is the
+    // file's absolute path on the sender, relative to the filesystem root.
+    final isSaveSyncPush = files.isNotEmpty && files.values.every((f) => isSaveSyncFileName(f.fileName));
+
+    if (isSaveSyncPush && !settings.saveSyncAllowFolderPush) {
+      // Never write to arbitrary absolute paths unless the user explicitly
+      // opted this device in. Decline before any session state is created.
+      _logger.warning('Declined Save Sync folder push: "Allow folder pushes" is off on this device');
+      server.ref
+          .redux(parentIsolateProvider)
+          .dispatch(IsolateHttpServerPrepareUploadDecisionAction(config: null));
+      return;
+    }
+
+    // A folder push writes to the same absolute path on this device, so the
+    // session destination is the filesystem root and the desired names are
+    // the marker-stripped relative paths (e.g. `storage/emulated/0/…`).
+    // Normal transfers keep the user's configured destination.
+    final destinationDir = isSaveSyncPush ? '/' : (settings.destination ?? await getDefaultDestinationDirectory());
+    final cacheDir = await getCacheDirectory();
+    final sessionId = event.sessionId;
 
     // Never use the self-reported fingerprint in the JSON payload: the server provides
     // the one proven by the sender's mTLS certificate (or, with encryption disabled, the
@@ -117,7 +138,7 @@ class ReceiveController {
           endTime: null,
           destinationDirectory: destinationDir,
           cacheDirectory: cacheDir,
-          saveToGallery: checkPlatformWithGallery() && settings.saveToGallery && files.values.every((f) => !f.fileName.contains('/')),
+          saveToGallery: !isSaveSyncPush && checkPlatformWithGallery() && settings.saveToGallery && files.values.every((f) => !f.fileName.contains('/')),
           createdDirectories: {},
         ),
       ),
@@ -129,6 +150,41 @@ class ReceiveController {
           sessionId: sessionId,
           statuses: {for (final file in files.values) file.id: FileStatus.queue},
         );
+
+    if (isSaveSyncPush) {
+      // A folder push is already an explicit, opted-in action by the sender:
+      // it is auto-accepted (no Receive prompt — the sender already chose
+      // the folders and the target), with the marker stripped so each file
+      // lands at the same absolute path it had on the sender, overwriting
+      // any existing file there. A name that fails to decode is rejected
+      // outright rather than guessed at.
+      final decodedNames = <String, String>{};
+      for (final file in files.values) {
+        final decoded = decodeSaveSyncRelativePath(file.fileName);
+        if (decoded == null) {
+          _logger.warning('Declined Save Sync folder push: undecodable file name ${file.fileName}');
+          server.ref
+              .redux(parentIsolateProvider)
+              .dispatch(IsolateHttpServerPrepareUploadDecisionAction(config: null));
+          closeSession();
+          return;
+        }
+        decodedNames[file.id] = decoded;
+      }
+
+      // Push before accepting: the permission request in [acceptFileRequest] may block for a while.
+      // ignore: use_build_context_synchronously, unawaited_futures
+      Routerino.context.pushImmediately(
+        () => ProgressPage(
+          showAppBar: false,
+          closeSessionOnClose: true,
+          sessionId: sessionId,
+        ),
+      );
+
+      await acceptFileRequest(decodedNames);
+      return;
+    }
 
     bool quickSave = settings.quickSave && server.getState().session?.isMessageRequest != true;
     final quickSaveFromFavorites = settings.quickSaveFromFavorites && server.getState().session?.isMessageRequest != true;
@@ -614,6 +670,9 @@ class ReceiveController {
       cacheDirectory: session.cacheDirectory,
       saveToGallery: session.saveToGallery,
       androidSdkInt: server.ref.read(deviceInfoProvider).androidSdkInt,
+      // A Save Sync folder push overwrites files at the same absolute path;
+      // normal receives keep the numbered-name behaviour.
+      overwriteExisting: session.files.values.every((f) => isSaveSyncFileName(f.file.fileName)),
     );
   }
 
