@@ -164,6 +164,11 @@ class SettingsStateMapper extends ClassMapperBase<SettingsState> {
     'verifyChecksums',
     _$verifyChecksums,
   );
+  static bool _$saveSyncAllowFolderPush(SettingsState v) => v.saveSyncAllowFolderPush;
+  static const Field<SettingsState, bool> _f$saveSyncAllowFolderPush = Field(
+    'saveSyncAllowFolderPush',
+    _$saveSyncAllowFolderPush,
+  );
   static int _$discoveryTimeout(SettingsState v) => v.discoveryTimeout;
   static const Field<SettingsState, int> _f$discoveryTimeout = Field(
     'discoveryTimeout',
@@ -206,6 +211,7 @@ class SettingsStateMapper extends ClassMapperBase<SettingsState> {
     #receiveViaLinkAutoAccept: _f$receiveViaLinkAutoAccept,
     #createChecksums: _f$createChecksums,
     #verifyChecksums: _f$verifyChecksums,
+    #saveSyncAllowFolderPush: _f$saveSyncAllowFolderPush,
     #discoveryTimeout: _f$discoveryTimeout,
     #advancedSettings: _f$advancedSettings,
   };
@@ -241,6 +247,7 @@ class SettingsStateMapper extends ClassMapperBase<SettingsState> {
       receiveViaLinkAutoAccept: data.dec(_f$receiveViaLinkAutoAccept),
       createChecksums: data.dec(_f$createChecksums),
       verifyChecksums: data.dec(_f$verifyChecksums),
+      saveSyncAllowFolderPush: data.dec(_f$saveSyncAllowFolderPush),
       discoveryTimeout: data.dec(_f$discoveryTimeout),
       advancedSettings: data.dec(_f$advancedSettings),
     );
