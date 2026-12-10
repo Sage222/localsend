@@ -7,6 +7,7 @@ import 'package:localsend_app/config/theme.dart';
 import 'package:localsend_app/gen/strings.g.dart';
 import 'package:localsend_app/pages/home_page_controller.dart';
 import 'package:localsend_app/pages/tabs/receive_tab.dart';
+import 'package:localsend_app/pages/tabs/save_sync_tab.dart';
 import 'package:localsend_app/pages/tabs/send_tab.dart';
 import 'package:localsend_app/pages/tabs/settings_tab.dart';
 import 'package:localsend_app/provider/selection/selected_sending_files_provider.dart';
@@ -20,19 +21,29 @@ import 'package:refena_flutter/refena_flutter.dart';
 enum HomeTab {
   receive(Icons.wifi),
   send(Icons.send),
+  // Save Sync strings are hardcoded English in its tab (not slang); see
+  // SAVE_SYNC.md. Android-only feature: the tab shows a notice on other
+  // platforms instead of the push UI.
+  saveSync(Icons.folder_copy, 'Save Sync'),
   settings(Icons.settings)
   ;
 
-  const HomeTab(this.icon);
+  const HomeTab(this.icon, [this.customLabel]);
 
   final IconData icon;
+  final String? customLabel;
 
   String get label {
+    if (customLabel != null) {
+      return customLabel!;
+    }
     switch (this) {
       case HomeTab.receive:
         return t.receiveTab.title;
       case HomeTab.send:
         return t.sendTab.title;
+      case HomeTab.saveSync:
+        return customLabel!;
       case HomeTab.settings:
         return t.settingsTab.title;
     }
@@ -149,6 +160,7 @@ class _HomePageState extends State<HomePage> with Refena {
                       children: const [
                         ReceiveTab(),
                         SendTab(),
+                        SaveSyncTab(),
                         SettingsTab(),
                       ],
                     ),
