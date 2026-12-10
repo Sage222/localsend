@@ -77,6 +77,7 @@ class SettingsService extends PureNotifier<SettingsState> {
     receiveViaLinkAutoAccept: _persistence.getReceiveViaLinkAutoAccept(),
     createChecksums: _persistence.getCreateChecksums(),
     verifyChecksums: _persistence.getVerifyChecksums(),
+    saveSyncAllowFolderPush: _persistence.getSaveSyncAllowFolderPush(),
     discoveryTimeout: _persistence.getDiscoveryTimeout(),
     advancedSettings: _persistence.getAdvancedSettingsEnabled(),
   );
@@ -309,6 +310,16 @@ class SettingsService extends PureNotifier<SettingsState> {
     await _persistence.setVerifyChecksums(verifyChecksums);
     state = state.copyWith(
       verifyChecksums: verifyChecksums,
+    );
+  }
+
+  /// Save Sync (Android only): allow this device to receive folder pushes
+  /// that write files to the same absolute path, overwriting existing files.
+  /// Off by default; a push to a device with this off is declined.
+  Future<void> setSaveSyncAllowFolderPush(bool allow) async {
+    await _persistence.setSaveSyncAllowFolderPush(allow);
+    state = state.copyWith(
+      saveSyncAllowFolderPush: allow,
     );
   }
 }
