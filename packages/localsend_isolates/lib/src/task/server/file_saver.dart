@@ -47,6 +47,11 @@ Future<FileSaveTarget> prepareFileSaveTarget({
   required bool saveToGallery,
   required Set<String> createdDirectories,
   int? androidSdkInt,
+  // Save Sync folder pushes: write to the exact path, overwriting an
+  // existing file, instead of the normal behaviour of saving next to it
+  // under a numbered name (`file (1).dat`). Only set for folder pushes —
+  // normal receives must keep the numbered-name behaviour.
+  bool overwriteExisting = false,
 }) async {
   final parentDirectory = saveToGallery ? cacheDirectory : destinationDirectory;
 
@@ -54,6 +59,7 @@ Future<FileSaveTarget> prepareFileSaveTarget({
     parentDirectory: parentDirectory,
     fileName: fileName,
     createdDirectories: createdDirectories,
+    overwriteExisting: overwriteExisting,
   );
 
   // When saveToGallery is enabled, the cache directory is used so SAF is not needed
@@ -193,11 +199,14 @@ List<String> sanitizeRelativeName(String fileName) {
   return components;
 }
 
-/// If the name is already occupied, appends a number to the file name.
+/// If the name is already occupied, appends a number to the file name,
+/// unless [overwriteExisting] is set (Save Sync folder pushes), in which
+/// case the exact path is returned so the existing file is overwritten.
 Future<(String, String?, String)> digestFilePathAndPrepareDirectory({
   required String parentDirectory,
   required String fileName,
   required Set<String> createdDirectories,
+  bool overwriteExisting = false,
 }) async {
   final components = sanitizeRelativeName(fileName);
   fileName = components.join('/');
@@ -240,11 +249,19 @@ Future<(String, String?, String)> digestFilePathAndPrepareDirectory({
   Directory(dir).createSync(recursive: true);
 
   String destinationPath;
-  int counter = 1;
-  do {
-    destinationPath = counter == 1 ? p.join(dir, actualFileName) : p.join(dir, actualFileName.withCount(counter));
-    counter++;
-  } while (await FileSystemEntity.type(destinationPath, followLinks: false) != FileSystemEntityType.notFound);
+  if (overwriteExisting) {
+    // Exact path: the Rust server truncates (overwrites) the file when it
+    // opens it. Note this only applies to plain filesystem paths; the SAF
+    // branch above creates a new document via the Storage Access Framework,
+    // which may hand back a renamed copy on SD-card destinations.
+    destinationPath = p.join(dir, actualFileName);
+  } else {
+    int counter = 1;
+    do {
+      destinationPath = counter == 1 ? p.join(dir, actualFileName) : p.join(dir, actualFileName.withCount(counter));
+      counter++;
+    } while (await FileSystemEntity.type(destinationPath, followLinks: false) != FileSystemEntityType.notFound);
+  }
   return (destinationPath, null, p.basename(destinationPath));
 }
 
